@@ -170,21 +170,20 @@ wheels = [
 
 [[package]]
 name = "arkitekt-datalayer"
-version = "3.1.0"
+version = "4.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "authentikate" },
     { name = "boto3" },
     { name = "django" },
-    { name = "django-polymorphic" },
     { name = "duckdb" },
     { name = "kante" },
     { name = "pydantic" },
     { name = "strawberry-graphql" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/51/8d/d8ff140f8e660510ea0cf38bace2ea7dd60807d3a274c6c4bc66e39cf881/arkitekt_datalayer-3.1.0.tar.gz", hash = "sha256:67533c2450bf8d444b0c94a90911b31fc6a7fa9654b244cbdb3c03a7e44d7326", size = 91897, upload-time = "2026-11-26T12:29:33.675Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/be/1ae2667f2b66c1760ab9a2e433544d31285aa0dc9612d0a7dbfddb981732/arkitekt_datalayer-4.0.0.tar.gz", hash = "sha256:2422d405e59130b94172a6f3dffb05aa687a86d0efdc9dcc3821198b2e894c36", size = 98471, upload-time = "2026-12-12T10:40:15.508Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ce/67/8ab69cbe9ba6b0cd11e28b6aa5070d8f63f1f0530f9c7ee440f3b25477ac/arkitekt_datalayer-3.1.0-py3-none-any.whl", hash = "sha256:d24b04fc1ea6ce3d4f0ed339a1ea84a0971b7edf4f57984a9bbce6a7fbd5e1f4", size = 115123, upload-time = "2026-11-26T12:29:32.736Z" },
+    { url = "https://files.pythonhosted.org/packages/3e/d3/56baf45f2d9ed38a7555ad0863b86933d8a6c10a4b351c21c66648220de7/arkitekt_datalayer-4.0.0-py3-none-any.whl", hash = "sha256:cc02873813fe8479f8c5947a31c5ef5d58669788e06c07af9ea714e328ddae1f", size = 123704, upload-time = "2026-12-12T10:40:14.447Z" },
 ]
 
 [[package]]
@@ -298,7 +297,6 @@ dependencies = [
     { name = "django" },
     { name = "django-choices-field" },
     { name = "django-health-check" },
-    { name = "django-polymorphic" },
     { name = "django-probes" },
     { name = "django-redis" },
     { name = "jsonpatch" },
@@ -332,7 +330,7 @@ dev = [
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.9" },
     { name = "aioredis", specifier = ">=2.0.1,<3" },
-    { name = "arkitekt-datalayer", specifier = ">=3.1.0" },
+    { name = "arkitekt-datalayer", specifier = ">=4.0.0" },
     { name = "arkitekt-service", extras = ["telemetry"], specifier = ">=10.1" },
     { name = "authentikate", specifier = ">=7.1" },
     { name = "boto3", specifier = ">=1.38.9" },
@@ -341,12 +339,11 @@ requires-dist = [
     { name = "django", specifier = ">=6" },
     { name = "django-choices-field", specifier = ">=3" },
     { name = "django-health-check", specifier = ">=3.20.0" },
-    { name = "django-polymorphic", specifier = ">=4.1.0" },
     { name = "django-probes", specifier = ">=1.7.0,<2" },
     { name = "django-redis", specifier = ">=5.4.0" },
     { name = "jsonpatch", specifier = "~=1.33" },
     { name = "kante", specifier = ">=2.4.4" },
-    { name = "koherent", specifier = ">=4.4" },
+    { name = "koherent", specifier = ">=4.6.0" },
     { name = "model2vec", specifier = ">=0.9" },
     { name = "openpyxl", specifier = ">=3.1" },
     { name = "pgvector", specifier = ">=0.5" },
@@ -804,19 +801,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/1e/a5/5c33c7dc834df3351f9acf448e8fec97b096db32c94265885a1062841199/django_health_check-3.20.0.tar.gz", hash = "sha256:cd69ac5facf73fe7241d9492d939b57bd20e24f46c4edea91e6a900bf22c2d8e", size = 20641, upload-time = "2025-06-16T09:22:35.015Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e1/7f/49ba63f078015b0a52e09651b94ba16b41154ac7079c83153edd14e15ca0/django_health_check-3.20.0-py3-none-any.whl", hash = "sha256:bcb2b8f36f463cead0564a028345c5b17e2a2d18e9cc88ecd611b13a26521926", size = 31788, upload-time = "2025-06-16T09:22:32.069Z" },
-]
-
-[[package]]
-name = "django-polymorphic"
-version = "4.11.7"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "django" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/13/d2/2760062d571e534153e5e842ee56660b0ea87c0da93c2dd87a4c44becbf0/django_polymorphic-4.11.7.tar.gz", hash = "sha256:9d616e9e2870efd62a5ee387294830c80935a31786e50da137bd76668dd5437d", size = 62105, upload-time = "2026-08-01T06:40:26.796Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/9e/db/544272a8852d47fe5a6e7b29b4dd8050e89fb674dec447c93c5284c5a427/django_polymorphic-4.11.7-py3-none-any.whl", hash = "sha256:23ee903f79b9c4ebd36fee952f955d80c3d51f3eee9fa23639c4bafe3be616a2", size = 79239, upload-time = "2026-08-01T06:40:25.431Z" },
 ]
 
 [[package]]
@@ -1300,7 +1284,7 @@ wheels = [
 
 [[package]]
 name = "koherent"
-version = "4.4.0"
+version = "4.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "authentikate" },
@@ -1308,9 +1292,9 @@ dependencies = [
     { name = "django-simple-history" },
     { name = "kante" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5b/51/356747de843d4ded94a38ad198ca724223cc8d66a0462b4bf6f625e813de/koherent-4.4.0.tar.gz", hash = "sha256:10d2c4e9999bc36205ce700031b780003a3fcd7e6bc1df0f483bb24f836605a6", size = 18672, upload-time = "2026-12-01T10:29:01.877Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/a4/de9b8b3b5d1e7b5aa6fbb785e36bec9b1b489ba3a4c89950395907bcd117/koherent-4.6.0.tar.gz", hash = "sha256:37f16390cef3e23b3ab0162a21f739df9c2c419077ea087415703b97fd559715", size = 29751, upload-time = "2026-12-12T10:39:36.063Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ec/f6/4a9938dc6036b9d9ea5a24cfcdde47caa8cf6a6b55bfe8d77fb1481959c1/koherent-4.4.0-py3-none-any.whl", hash = "sha256:299ad72fef9075d653e12b218c71162f0e52b4224705295347e35e4ec4587d53", size = 24845, upload-time = "2026-12-01T10:29:01.034Z" },
+    { url = "https://files.pythonhosted.org/packages/08/b5/bd2205439d1d32982ec6cfbd7a902a41edf26a36953ab80730c5cd2984f6/koherent-4.6.0-py3-none-any.whl", hash = "sha256:d3d2eef572896727b69b1b32e19a1415488d3518d1049246c92196c68a387645", size = 41180, upload-time = "2026-12-12T10:39:35.049Z" },
 ]
 
 [[package]]
