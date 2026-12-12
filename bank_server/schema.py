@@ -367,7 +367,7 @@ class Mutation:
     share_workflow = mutation(
         scope="bank_share",
         resolver=collaboration_api.share_workflow,
-        description="Put what a workflow (its root task) created in bank in a collaboration, as it is now: the categories it made, and the recurring payments of accounts already shared. Accounts and transactions come from a bank or an import and record no workflow: they are reported unknown. `dryRun` only says what would be put in.",
+        description="Put what a workflow (its root task) created in bank in a collaboration, as it is now: the categories it made, and the recurring payments of accounts already shared. Accounts and transactions come from a bank or an import, never from a workflow: accounts are never put in this way, and transactions, which record no workflow, are reported unknown. `dryRun` only says what would be put in.",
     )
     remove_from_collaboration = mutation(
         scope="bank_share",

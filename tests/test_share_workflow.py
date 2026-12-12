@@ -110,7 +110,7 @@ async def test_the_workflows_category_goes_in_and_nothing_that_is_never_shared(
         {"identifier": "@bank/category", "object": workflow["category"]}
     ]
     assert dry["skipped"] == [] and dry["covered"] == 0
-    assert sorted(dry["unknown"]) == ["@bank/bankaccount", "@bank/transaction"]
+    assert dry["unknown"] == ["@bank/transaction"]
     assert not await Collaboration.objects.filter(key=key).aexists()
 
     shared = (

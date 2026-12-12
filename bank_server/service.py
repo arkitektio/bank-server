@@ -103,6 +103,8 @@ bank_account = service.structure(
     "@bank/bankaccount",
     describe=descriptors.account_descriptors,
     depends=_account_needs,
+    # It records history now (to be archived), but comes from a bank, never from a workflow.
+    created_under=_never_shared,
 )
 statementimport = service.structure(
     models.StatementImport,
