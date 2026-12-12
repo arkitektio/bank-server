@@ -7,6 +7,7 @@ import strawberry
 from django.utils import timezone
 from kante.errors import ValidationError
 from kante.types import Info
+from koherent.trash import trash
 
 from finance import enums, models, recurring, types
 from finance.graphql.utils import get_many, get_or_404
@@ -90,8 +91,8 @@ def update_budget(info: Info, input: UpdateBudgetInput) -> types.Budget:
 
 
 def delete_budget(info: Info, id: strawberry.ID) -> strawberry.ID:
-    """Delete a budget."""
-    get_or_404(models.Budget, info, id).delete()
+    """Trash a budget."""
+    trash(get_or_404(models.Budget, info, id))
     return id
 
 

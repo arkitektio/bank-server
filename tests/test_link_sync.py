@@ -264,3 +264,27 @@ async def test_sync_runs_recurring_detection(
 
     pattern = await models.RecurringPayment.objects.aget(account_id=acc_id)
     assert (pattern.label, pattern.interval_days) == ("Landlord", 30)
+
+
+async def test_an_archived_account_is_listed_only_when_asked_and_never_synced(
+    link: Link, aexecute: AExecute, fakebank: FakeBank
+) -> None:
+    fakebank.scenario([account(iban="AT111"), account(iban="AT222")])
+    closed = (await link())["accounts"][0]["id"]
+
+    archived = (
+        await aexecute(
+            'mutation($id: ID!) { archiveBankAccount(id: $id, reason: "closed") { archive { reason } } }',
+            {"id": closed},
+        )
+    ).data["archiveBankAccount"]
+    listed = (await aexecute("query { bankAccounts { id } }")).data["bankAccounts"]
+    asked = (
+        await aexecute("query { bankAccounts(filters: {archived: true}) { id } }")
+    ).data["bankAccounts"]
+    refused = await aexecute(SYNC, {"id": closed}, allow_errors=True)
+
+    assert archived == {"archive": {"reason": "closed"}}
+    assert closed not in {a["id"] for a in listed} and len(listed) == 1
+    assert [a["id"] for a in asked] == [closed]
+    assert extensions_of(refused)["code"] == "CONNECTION_INACTIVE"

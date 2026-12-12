@@ -37,6 +37,7 @@ def _due_syncers(organization: str) -> list[int]:
         models.AccountSyncer.objects.filter(
             organization__identifier=organization,
             connection__status=models.ConnectionStatus.ACTIVE,
+            account__archive__isnull=True,
         )
         .filter(
             Q(connection__valid_until__isnull=True) | Q(connection__valid_until__gt=now)

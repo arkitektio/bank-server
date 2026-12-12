@@ -493,6 +493,10 @@ async def sync_syncer(
         raise AlreadySyncing(f"Syncer {syncer_id} is already being synced.")
     try:
         syncer, since = await database_sync_to_async(_load)(syncer_id)
+        if syncer.account.archive_id is not None:  # pyright: ignore[reportAttributeAccessIssue]
+            raise ConnectionInactive(
+                "The account is archived; unarchive it to sync it again."
+            )
         connection = syncer.connection
         if connection is None or connection.status != models.ConnectionStatus.ACTIVE:
             status = connection.status if connection else "missing"

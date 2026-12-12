@@ -160,6 +160,11 @@ class BankAccountFilter(SharingFilterMixin):
         return Q(**{f"{prefix}syncers__connection_id": value})
 
     @strawberry_django.filter_field
+    def archived(self, value: bool, prefix: str) -> Q:
+        """Only archived (true) or active (false) accounts; lists leave archived ones out unless asked."""
+        return Q(**{f"{prefix}archive__isnull": not value})
+
+    @strawberry_django.filter_field
     def kind(self, value: enums.AccountKind, prefix: str) -> Q:
         """Only accounts of this kind (e.g. DEPOT for a portfolio page)."""
         return Q(**{f"{prefix}kind": value.value})

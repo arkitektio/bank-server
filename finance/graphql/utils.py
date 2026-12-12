@@ -5,6 +5,7 @@ from typing import TypeVar
 from django.db import models as django_models
 from kante.errors import NotFound
 from kante.types import Info
+from koherent.archive import ArchivedError
 
 from finance.scoping import aget_for_org, for_org, get_for_org
 
@@ -25,6 +26,18 @@ async def aget_or_404(model: type[M], info: Info, id: object, **kwargs: object) 
         return await aget_for_org(model, info, id=id, **kwargs)  # type: ignore[return-value]
     except (model.DoesNotExist, ValueError):  # type: ignore[attr-defined]
         raise NotFound(f"{model.__name__} {id} does not exist.") from None
+
+
+def editable(transactions: list[M]) -> list[M]:
+    """``transactions``, refused when one is in an archived (read-only) account."""
+    from finance.models import BankAccount
+
+    accounts = {tx.account_id for tx in transactions}  # pyright: ignore[reportAttributeAccessIssue]
+    if BankAccount.objects.filter(id__in=accounts, archive__isnull=False).exists():
+        raise ArchivedError(
+            "A transaction is in an archived account: unarchive it first."
+        )
+    return transactions
 
 
 def get_many(model: type[M], info: Info, ids: list | None) -> list[M]:

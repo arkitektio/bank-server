@@ -316,19 +316,21 @@ def ranked(qs: QuerySet, field: str, limit: int | None = 10) -> list[dict]:
 
 def ranked_merchants(qs: QuerySet, limit: int | None = 10) -> list[t.RankedMerchant]:
     rows = ranked(qs, "merchant_id", limit)
-    found = models.Merchant.objects.in_bulk([r["id"] for r in rows if r["id"]])
+    found = models.Merchant._base_manager.in_bulk([r["id"] for r in rows if r["id"]])
     return [t.RankedMerchant(merchant=found.get(r.pop("id")), **r) for r in rows]  # type: ignore[arg-type]
 
 
 def ranked_categories(qs: QuerySet, limit: int | None = 10) -> list[t.RankedCategory]:
     rows = ranked(qs, "category_id", limit)
-    found = models.Category.objects.in_bulk([r["id"] for r in rows if r["id"]])
+    found = models.Category._base_manager.in_bulk([r["id"] for r in rows if r["id"]])
     return [t.RankedCategory(category=found.get(r.pop("id")), **r) for r in rows]  # type: ignore[arg-type]
 
 
 def ranked_locations(qs: QuerySet, limit: int | None = 10) -> list[t.RankedLocation]:
     rows = ranked(qs.exclude(merchant_location=None), "merchant_location_id", limit)
-    found = models.MerchantLocation.objects.in_bulk([r["id"] for r in rows if r["id"]])
+    found = models.MerchantLocation._base_manager.in_bulk(
+        [r["id"] for r in rows if r["id"]]
+    )
     return [t.RankedLocation(location=found.get(r.pop("id")), **r) for r in rows]  # type: ignore[arg-type]
 
 

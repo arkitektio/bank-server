@@ -161,10 +161,11 @@ def ensure_mappings(
     ):
         seed_base_categories(organization_id)
     known = {
-        (m.main, m.sub): m.category_id
+        # A trashed category maps to none (the mapping keeps it, for a restore).
+        (m.main, m.sub): None if m.category and m.category.trash_id else m.category_id
         for m in models.ImportCategoryMapping.objects.filter(
             organization_id=organization_id, source=source
-        )
+        ).select_related("category")
     }
     for main, sub in sorted(pairs - set(known)):
         mapping, _ = models.ImportCategoryMapping.objects.get_or_create(
@@ -461,6 +462,10 @@ def _write_account(
     now = timezone.now()
     with db_transaction.atomic():
         account = models.BankAccount.objects.select_for_update().get(id=account_id)
+        if account.archive_id is not None:  # pyright: ignore[reportAttributeAccessIssue]
+            raise StatementImportError(
+                f"Account {account.name or account.pk} is archived; unarchive it to import into it."
+            )
         by_ref = {
             tx.import_ref: tx
             for tx in account.transactions.filter(

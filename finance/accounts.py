@@ -38,10 +38,12 @@ def adoptable(
     """The one account with this IBAN and currency; None if there is none or several.
 
     ``for_connection`` (a link being completed) leaves out accounts a live syncer of the same
-    provider already feeds — through an ACTIVE or PENDING connection, or this very one.
+    provider already feeds — through an ACTIVE or PENDING connection, or this very one — and
+    archived (closed) accounts.
     """
     candidates = by_iban(organization_id, iban, currency)
     if for_connection is not None:
+        candidates = candidates.filter(archive__isnull=True)
         live = Q(connection_id=for_connection.id) | Q(
             connection__status__in=[
                 models.ConnectionStatus.ACTIVE,
@@ -92,13 +94,15 @@ def attach_syncer(
     )
     if account is None:
         account = models.BankAccount(organization_id=organization_id)
-    account.iban = iban or account.iban
-    account.name = name or account.name
-    account.currency = currency
-    account.product = product or account.product
-    if kind is not None:
-        account.kind = kind
-    account.save()
+    # An archived account stays as it is (and is not synced).
+    if account.archive_id is None:  # pyright: ignore[reportAttributeAccessIssue]
+        account.iban = iban or account.iban
+        account.name = name or account.name
+        account.currency = currency
+        account.product = product or account.product
+        if kind is not None:
+            account.kind = kind
+        account.save()
 
     if syncer is None:
         syncer = models.AccountSyncer(

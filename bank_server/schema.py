@@ -34,10 +34,11 @@ from arkitekt_service.graphql import (
 )
 from authentikate.strawberry.directives import AuthExtension, AuthSubscribeExtension
 from authentikate.strawberry.extension import AuthentikateExtension
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 from kante.types import Info
 from koherent.strawberry.extension import KoherentExtension
 from strawberry.schema.config import StrawberryConfig
+from strawberry_django.fields.field import StrawberryDjangoField
 from strawberry_django.optimizer import DjangoOptimizerExtension
 
 from bank_server.contract import ADMIN, EDITOR
@@ -122,6 +123,16 @@ def subscription(**kwargs: Any) -> Any:  # noqa: ANN401 - as strawberry_django's
     )
 
 
+class ActiveListField(StrawberryDjangoField):
+    """A list field leaving archived rows out, unless its ``archived`` filter asks for them."""
+
+    def get_queryset(self, queryset: QuerySet, info: Info, **kwargs: Any) -> QuerySet:  # noqa: ANN401 - strawberry_django's kwargs
+        asked = getattr(kwargs.get("filters"), "archived", strawberry.UNSET)
+        if asked in (None, strawberry.UNSET):
+            queryset = queryset.filter(archive__isnull=True)
+        return super().get_queryset(queryset, info, **kwargs)
+
+
 @strawberry.type
 class Query:
     """The root query type."""
@@ -157,7 +168,8 @@ class Query:
         resolver=queries.bank_connection, description="A bank connection by id."
     )
     bank_accounts: list[types.BankAccount] = field(
-        description="The organization's bank accounts."
+        description="The organization's bank accounts (archived ones only through the `archived` filter).",
+        field_cls=ActiveListField,
     )
     bank_account: types.BankAccount = field(
         resolver=queries.bank_account, description="A bank account by id."
@@ -285,6 +297,10 @@ class Query:
         resolver=queries.category_rule, description="A categorization rule by id."
     )
     budgets: list[types.Budget] = field(description="The organization's budgets.")
+    trashes: list[types.Trash] = field(
+        resolver=mutations.trashes,
+        description="What the organization trashed (categories, rules, budgets, merchants), newest first.",
+    )
     budget: types.Budget = field(resolver=queries.budget, description="A budget by id.")
     recurring_payments: list[types.RecurringPayment] = field(
         description="Detected recurring payments."
@@ -444,7 +460,7 @@ class Mutation:
         resolver=mutations.update_merchant_rule, description="Change a merchant rule."
     )
     delete_merchant_rule = mutation(
-        resolver=mutations.delete_merchant_rule, description="Delete a merchant rule."
+        resolver=mutations.delete_merchant_rule, description="Trash a merchant rule."
     )
     upsert_merchant = mutation(
         resolver=mutations.upsert_merchant,
@@ -456,7 +472,7 @@ class Mutation:
     )
     delete_merchant = mutation(
         resolver=mutations.delete_merchant,
-        description="Delete a merchant; its transactions are categorized again.",
+        description="Trash a merchant; its transactions keep it until purged, then are categorized again.",
     )
     merge_merchants = mutation(
         resolver=mutations.merge_merchants,
@@ -468,7 +484,7 @@ class Mutation:
     )
     remove_merchant_alias = mutation(
         resolver=mutations.remove_merchant_alias,
-        description="Forget a merchant spelling.",
+        description="Trash a merchant spelling.",
     )
     create_merchant_location = mutation(
         resolver=mutations.create_merchant_location,
@@ -480,7 +496,7 @@ class Mutation:
     )
     delete_merchant_location = mutation(
         resolver=mutations.delete_merchant_location,
-        description="Delete a merchant place.",
+        description="Trash a merchant place.",
     )
     geocode_merchant_location = mutation(
         resolver=mutations.geocode_merchant_location,
@@ -498,7 +514,7 @@ class Mutation:
     )
     delete_category = mutation(
         resolver=mutations.delete_category,
-        description="Delete a category (reassigning its transactions, or handing them back to rules and suggestions); `dryRun` reports what would happen.",
+        description="Trash a category (reassigning its transactions now, or handing them back to rules and suggestions when purged); `dryRun` reports what would happen.",
     )
     seed_default_categories = mutation(
         resolver=mutations.seed_default_categories,
@@ -522,11 +538,28 @@ class Mutation:
     )
     delete_category_rule = mutation(
         resolver=mutations.delete_category_rule,
-        description="Delete a categorization rule.",
+        description="Trash a categorization rule.",
     )
     reapply_rules = mutation(
         resolver=mutations.reapply_rules,
         description="Run the rules over existing transactions.",
+    )
+    restore_trash = mutation(
+        resolver=mutations.restore_trash,
+        description="Bring a trashing back (refused if a live row took one of its keys meanwhile).",
+    )
+    purge_trash = mutation(
+        roles=[ADMIN],
+        resolver=mutations.purge_trash,
+        description="Admins: delete a trashing for good, before the trash empties itself.",
+    )
+    archive_bank_account = mutation(
+        resolver=mutations.archive_bank_account,
+        description="Archive a closed account: read-only, out of lists, never synced.",
+    )
+    unarchive_bank_account = mutation(
+        resolver=mutations.unarchive_bank_account,
+        description="Make an archived account active again.",
     )
 
     categorize_transaction = mutation(
@@ -557,7 +590,7 @@ class Mutation:
         resolver=mutations.update_budget, description="Change a budget."
     )
     delete_budget = mutation(
-        resolver=mutations.delete_budget, description="Delete a budget."
+        resolver=mutations.delete_budget, description="Trash a budget."
     )
     detect_recurring = mutation(
         resolver=mutations.detect_recurring, description="Detect recurring payments."

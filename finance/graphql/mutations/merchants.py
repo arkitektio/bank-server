@@ -13,11 +13,12 @@ from django.db import transaction as db_transaction
 from django.utils import timezone
 from kante.errors import NotFound, ValidationError
 from kante.types import Info
+from koherent.trash import trash
 
 from bank_server.service import restore_transactions
 from finance import enums, geocoding, merchants, models, types
 from finance.graphql.errors import translate
-from finance.graphql.utils import get_many, get_or_404
+from finance.graphql.utils import editable, get_many, get_or_404
 from finance.scoping import for_org
 from finance.textnorm import normalize
 
@@ -377,19 +378,8 @@ def upsert_merchant(info: Info, input: UpsertMerchantInput) -> types.Merchant:
 
 
 def delete_merchant(info: Info, id: strawberry.ID) -> strawberry.ID:
-    """Delete a merchant with its aliases and locations. Its transactions lose it (and its category) and get categorized again."""
-    merchant = get_or_404(models.Merchant, info, id)
-    organization_id = merchant.organization_id
-    with db_transaction.atomic():
-        ids = merchants.organization_rows(organization_id, merchant.id)
-        models.Transaction.objects.filter(id__in=ids).update(
-            merchant=None,
-            merchant_location=None,
-            merchant_source=models.MerchantSource.NONE,
-        )
-        restore_transactions(ids)
-        merchant.delete()
-        _refresh(organization_id, ids)
+    """Trash a merchant with its aliases, locations and rules. Its transactions keep it until the trash is purged, then lose it (and its category) and get categorized again."""
+    trash(get_or_404(models.Merchant, info, id))
     return id
 
 
@@ -444,11 +434,11 @@ def add_merchant_alias(
 
 
 def remove_merchant_alias(info: Info, id: strawberry.ID) -> strawberry.ID:
-    """Forget a spelling; transactions it matched are matched again (and may lose their merchant)."""
+    """Trash a spelling; transactions it matched are matched again (and may lose their merchant)."""
     alias = get_or_404(models.MerchantAlias, info, id)
     organization_id = alias.organization_id
     with db_transaction.atomic():
-        alias.delete()
+        trash(alias)
         _refresh(organization_id, merchants.organization_rows(organization_id))
     return id
 
@@ -562,8 +552,8 @@ def _refresh_place(location: models.MerchantLocation) -> None:
 
 
 def delete_merchant_location(info: Info, id: strawberry.ID) -> strawberry.ID:
-    """Delete a place; its transactions keep their merchant."""
-    get_or_404(models.MerchantLocation, info, id).delete()
+    """Trash a place; its transactions keep their merchant (and the place, until the trash is purged)."""
+    trash(get_or_404(models.MerchantLocation, info, id))
     return id
 
 
@@ -649,7 +639,7 @@ class AssignMerchantInput:
 
 def assign_merchant(info: Info, input: AssignMerchantInput) -> list[types.Transaction]:
     """Set the merchant (and place) of many transactions — by merchant id or key, place id or store number."""
-    rows = get_many(models.Transaction, info, input.transactions)
+    rows = editable(get_many(models.Transaction, info, input.transactions))
     selected = [tx.id for tx in rows]
     organization_id = info.context.request.organization.id
     if input.merchant is None and input.location is not None:
@@ -800,10 +790,10 @@ def update_merchant_rule(
 def delete_merchant_rule(
     info: Info, id: strawberry.ID, apply: bool = True
 ) -> strawberry.ID:
-    """Delete a merchant rule. With `apply`, what it alone linked is matched again (aliases may still claim it)."""
+    """Trash a merchant rule. With `apply`, what it alone linked is matched again (aliases may still claim it)."""
     rule = get_or_404(models.MerchantRule, info, id)
     organization_id = rule.organization_id
-    rule.delete()
+    trash(rule)
     if apply:
         _rematch_all(organization_id)
     return id

@@ -9,6 +9,7 @@ from django.db import transaction as db_transaction
 from django.utils import timezone
 from kante.errors import ValidationError
 from kante.types import Info
+from koherent.trash import trash
 
 from bank_server.service import restore_categories, restore_transactions
 from finance import enums, merchants, models, rules, semantic, taxonomy, types
@@ -150,17 +151,17 @@ def update_category(info: Info, input: UpdateCategoryInput) -> types.Category:
 
 
 @strawberry.type(
-    description="What deleting a category does (or did): counted over the category and its children."
+    description="What deleting (trashing) a category does (or did): counted over the category and its children."
 )
 class CategoryDeletion:
     categories: int = strawberry.field(description="The category and its descendants.")
     transactions: int = strawberry.field(
-        description="Transactions in them: reassigned, or handed back to rules and suggestions."
+        description="Transactions in them: reassigned now, or handed back to rules and suggestions when the trash is purged."
     )
     rules: int = strawberry.field(
-        description="Rules assigning them (deleted with them)."
+        description="Rules assigning them (trashed with them)."
     )
-    budgets: int = strawberry.field(description="Budgets on them (deleted with them).")
+    budgets: int = strawberry.field(description="Budgets on them (trashed with them).")
     dismissed_base_keys: list[str] = strawberry.field(
         description="Base categories among them; they are not re-added by syncBaseCategories until restored."
     )
@@ -172,11 +173,12 @@ def delete_category(
     reassign_to: strawberry.ID | None = None,
     dry_run: bool = False,
 ) -> CategoryDeletion:
-    """Delete a category with its children, rules and budgets.
+    """Trash a category with its children, rules and budgets.
 
-    Its transactions move to `reassignTo` (as if categorized by hand) or, without it, go back to
-    uncategorized and get the rules and suggestions again. A base category is remembered as
-    dismissed. `dryRun` only reports what would happen.
+    Its transactions move to `reassignTo` now (as if categorized by hand); without it they stay
+    until the trash is purged, then go back to uncategorized and get the rules and suggestions
+    again. A base category is remembered as dismissed until restored. `dryRun` only reports what
+    would happen.
     """
     category = get_or_404(models.Category, info, id)
     ids = _descendant_ids(category)
@@ -202,20 +204,17 @@ def delete_category(
         return report
     organization_id = info.context.request.organization.id
     with db_transaction.atomic():
-        tx_ids = list(affected.values_list("id", flat=True))
         if target is not None:
-            affected.update(
+            # An archived account's rows stay (read-only); the purge hands them back.
+            live = affected.filter(account__archive__isnull=True)
+            tx_ids = list(live.values_list("id", flat=True))
+            live.update(
                 category=target,
                 category_source=models.CategorySource.MANUAL,
                 updated_at=timezone.now(),
             )
-        else:
-            affected.update(
-                category=None,
-                category_source=models.CategorySource.NONE,
-                updated_at=timezone.now(),
-            )
-        restore_transactions(tx_ids)
+            restore_transactions(tx_ids)
+        # Dismissed now: the trashed key is free, and a base sync must not take it meanwhile.
         models.DismissedBaseCategory.objects.bulk_create(
             [
                 models.DismissedBaseCategory(organization_id=organization_id, key=key)
@@ -223,12 +222,7 @@ def delete_category(
             ],
             ignore_conflicts=True,
         )
-        category.delete()
-        if target is None and tx_ids:
-            rules.apply_rules(
-                organization_id, models.Transaction.objects.filter(id__in=tx_ids)
-            )
-            semantic.auto_assign(organization_id, tx_ids)
+        trash(category)
     return report
 
 
@@ -313,7 +307,11 @@ def _apply_all(info: Info) -> int:
     with db_transaction.atomic():
         return categorize_rows(
             organization_id,
-            list(for_org(models.Transaction, info).values_list("id", flat=True)),
+            list(
+                for_org(models.Transaction, info)
+                .filter(account__archive__isnull=True)  # archived: read-only
+                .values_list("id", flat=True)
+            ),
         )
 
 
@@ -369,8 +367,8 @@ def update_category_rule(
 def delete_category_rule(
     info: Info, id: strawberry.ID, apply: bool = True
 ) -> strawberry.ID:
-    """Delete a rule. With ``apply``, what it alone categorized goes back to uncategorized."""
-    get_or_404(models.CategoryRule, info, id).delete()
+    """Trash a rule. With ``apply``, what it alone categorized goes back to uncategorized."""
+    trash(get_or_404(models.CategoryRule, info, id))
     if apply:
         _apply_all(info)
     return id
@@ -388,7 +386,9 @@ def reapply_rules(
     uncategorized gets its confident suggestion (source SEMANTIC).
     """
     organization_id = info.context.request.organization.id
-    transactions = for_org(models.Transaction, info)
+    transactions = for_org(models.Transaction, info).filter(
+        account__archive__isnull=True
+    )  # archived accounts are read-only
     if accounts:
         transactions = transactions.filter(
             account__in=get_many(models.BankAccount, info, accounts)

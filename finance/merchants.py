@@ -200,16 +200,23 @@ def categorize_by_merchant(organization_id: int, transaction_ids: list[int]) -> 
             "category_source",
             "stored_descriptors",
             *TRANSACTION_FIELDS,
+            "merchant__trash_id",
             "merchant__category__id",
             "merchant__category__hidden",
+            "merchant__category__trash_id",
         )
     )
     changed = []
     for tx in rows:
+        # A trashed merchant or category gives none (its transactions keep it until purged).
         category = (
-            tx.merchant.category if tx.merchant_id and tx.merchant.category_id else None
+            tx.merchant.category
+            if tx.merchant_id
+            and tx.merchant.trash_id is None
+            and tx.merchant.category_id
+            else None
         )
-        if category is not None and not category.hidden:
+        if category is not None and not category.hidden and category.trash_id is None:
             if (tx.category_id, tx.category_source) != (
                 category.id,
                 models.CategorySource.MERCHANT,
@@ -233,8 +240,10 @@ def categorize_by_merchant(organization_id: int, transaction_ids: list[int]) -> 
 def organization_rows(
     organization_id: int, merchant_id: int | None = None
 ) -> list[int]:
-    """Transaction ids to re-run the pipeline over after a merchant edit (all, or one merchant's)."""
-    rows = models.Transaction.objects.filter(account__organization_id=organization_id)
+    """Transaction ids to re-run the pipeline over after a merchant edit (all, or one merchant's); never an archived account's."""
+    rows = models.Transaction.objects.filter(
+        account__organization_id=organization_id, account__archive__isnull=True
+    )
     if merchant_id is not None:
         rows = rows.filter(merchant_id=merchant_id)
     return list(rows.values_list("id", flat=True))

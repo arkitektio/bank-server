@@ -918,7 +918,11 @@ async def test_lines_of_one_merchant_become_neighbours(
 
 
 async def test_the_context_says_merchant_category_and_place_but_not_street_or_store(
-    link: Link, aexecute: AExecute, fakebank: FakeBank, fakegeo: FakeGeo
+    link: Link,
+    aexecute: AExecute,
+    fakebank: FakeBank,
+    fakegeo: FakeGeo,
+    admin_context: HttpContext,
 ) -> None:
     fakegeo.places(
         [
@@ -980,6 +984,12 @@ async def test_the_context_says_merchant_category_and_place_but_not_street_or_st
         {"ids": [row]},
     )  # back to the alias: same merchant
     await aexecute("mutation($id: ID!) { deleteMerchant(id: $id) }", {"id": spar["id"]})
+    trashed = (await aexecute("query { trashes { id } }")).data["trashes"][0]["id"]
+    await aexecute(
+        "mutation($id: ID!) { purgeTrash(id: $id) }",
+        {"id": trashed},
+        context=admin_context,
+    )  # its rows keep a trashed merchant until purged
     cleared = (await aexecute(SEMANTIC, {"t": row})).data["transaction"][
         "semanticInput"
     ]

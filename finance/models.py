@@ -15,7 +15,9 @@ from arkitekt_service.service.described import Described
 from authentikate.models import Organization, User
 from django.contrib.postgres.indexes import GinIndex, GistIndex
 from django.db import models
+from koherent.archive import Archivable
 from koherent.fields import ProvenanceField
+from koherent.trash import Trashable, UniqueLive
 
 from embeddings.models import (
     EMBEDDING_FIELDS,
@@ -504,7 +506,7 @@ def normalize_iban(iban: str | None) -> str | None:
     return cleaned or None
 
 
-class BankAccount(Described):
+class BankAccount(Archivable, Described):
     """An account: its identity, and the history of every syncer and import that fed it.
 
     What reaches the account at a provider lives on its :class:`AccountSyncer` rows (one per
@@ -556,8 +558,9 @@ class BankAccount(Described):
     created_at = models.DateTimeField(
         auto_now_add=True, help_text="When the account was first seen."
     )
+    provenance = ProvenanceField()
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         constraints = [
             models.UniqueConstraint(
                 fields=["organization", "import_key"],
@@ -678,7 +681,7 @@ class AccountSyncer(models.Model):
         return f"{self.backend} {self.remote_id} → account {self.account_id}"
 
 
-class Category(EmbeddedDescriptionMixin, Described):
+class Category(Trashable, EmbeddedDescriptionMixin, Described):
     """A spending or income category. Categories nest (groceries under food).
 
     A category's ``kind`` is always its root's: the whole subtree is expense, income or
@@ -740,16 +743,17 @@ class Category(EmbeddedDescriptionMixin, Described):
 
     embedding_source_fields = ("name", "description")
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         constraints = [
             models.UniqueConstraint(
                 fields=["organization", "parent", "name"],
+                condition=models.Q(trash__isnull=True),
                 name="bank_cat_org_parent_name",
                 nulls_distinct=False,
             ),
             models.UniqueConstraint(
                 fields=["organization", "key"],
-                condition=models.Q(key__isnull=False),
+                condition=models.Q(key__isnull=False, trash__isnull=True),
                 name="bank_cat_org_key",
             ),
         ]
@@ -859,7 +863,7 @@ class DismissedBaseCategory(models.Model):
         return self.key
 
 
-class CategoryRule(models.Model):
+class CategoryRule(Trashable):
     """Assigns a category to matching transactions on import (never to manually categorized ones)."""
 
     organization = models.ForeignKey(
@@ -1355,7 +1359,7 @@ class HoldingSnapshot(models.Model):
         return f"{self.date} {self.isin} {self.quantity} = {self.valuation} {self.currency}"
 
 
-class Budget(Described):
+class Budget(Trashable, Described):
     """A monthly spending limit for a category (and its children), in one currency."""
 
     organization = models.ForeignKey(
@@ -1388,7 +1392,7 @@ class Budget(Described):
     )
     provenance = ProvenanceField()
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         indexes = [
             GinIndex(
                 fields=["stored_descriptors"],
@@ -1471,7 +1475,7 @@ class RecurringPayment(Described):
         return f"{self.label} every {self.interval_days}d"
 
 
-class Merchant(EmbeddedDescriptionMixin, Described):
+class Merchant(Trashable, EmbeddedDescriptionMixin, Described):
     """Someone the organization pays or is paid by — "Spar", "Wiener Linien", the landlord.
 
     Recognized on bank lines by its :class:`MerchantAlias` rows (see :mod:`finance.merchants`).
@@ -1517,12 +1521,8 @@ class Merchant(EmbeddedDescriptionMixin, Described):
     )
     provenance = ProvenanceField(excluded_fields=list(EMBEDDING_FIELDS))
 
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["organization", "key"], name="bank_merch_org_key"
-            )
-        ]
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+        constraints = [UniqueLive("organization", "key", name="bank_merch_org_key")]
         indexes = [
             *embedding_indexes("bank_merch"),
             GinIndex(
@@ -1536,7 +1536,7 @@ class Merchant(EmbeddedDescriptionMixin, Described):
         return self.name
 
 
-class MerchantAlias(models.Model):
+class MerchantAlias(Trashable):
     """A normalized counterparty prefix that means this merchant ("spar", "spar gourmet").
 
     Unique per organization: one text means one merchant. The longest alias whose words start a
@@ -1562,19 +1562,18 @@ class MerchantAlias(models.Model):
     created_at = models.DateTimeField(
         auto_now_add=True, help_text="When the alias was added."
     )
+    provenance = ProvenanceField()
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         constraints = [
-            models.UniqueConstraint(
-                fields=["organization", "pattern"], name="bank_malias_org_pattern"
-            )
+            UniqueLive("organization", "pattern", name="bank_malias_org_pattern")
         ]
 
     def __str__(self) -> str:
         return self.pattern
 
 
-class MerchantLocation(models.Model):
+class MerchantLocation(Trashable):
     """A place of a merchant: a store, a branch, a station.
 
     ``latitude``/``longitude`` are what the API reads and writes; ``point`` is the PostGIS
@@ -1654,12 +1653,14 @@ class MerchantLocation(models.Model):
     created_at = models.DateTimeField(
         auto_now_add=True, help_text="When the location was created."
     )
+    # A generated column: simple_history cannot write it.
+    provenance = ProvenanceField(excluded_fields=["point"])
 
-    class Meta:
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         constraints = [
             models.UniqueConstraint(
                 fields=["merchant", "store_code"],
-                condition=models.Q(store_code__isnull=False),
+                condition=models.Q(store_code__isnull=False, trash__isnull=True),
                 name="bank_loc_merch_code",
             )
         ]
@@ -1669,7 +1670,7 @@ class MerchantLocation(models.Model):
         return self.name
 
 
-class MerchantRule(models.Model):
+class MerchantRule(Trashable):
     """Maps matching transactions to a merchant — the explicit counterpart of aliases.
 
     Same matching as :class:`CategoryRule` (field, match, pattern, direction, amount range;

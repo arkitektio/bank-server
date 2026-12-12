@@ -305,8 +305,13 @@ def period_overview(w: Window, limit: int) -> t.PeriodOverview:
         "merchant_id",
         limit,
     )
-    categories = models.Category.objects.in_bulk([k for k, _ in category_moves if k])
-    merchants = models.Merchant.objects.in_bulk([k for k, _ in merchant_moves if k])
+    # Trashed ones too: their transactions point at them until purged.
+    categories = models.Category._base_manager.in_bulk(
+        [k for k, _ in category_moves if k]
+    )
+    merchants = models.Merchant._base_manager.in_bulk(
+        [k for k, _ in merchant_moves if k]
+    )
     new = (
         models.Merchant.objects.filter(organization_id=w.organization_id)
         .annotate(_first=Min("transactions__booking_date"))
@@ -568,7 +573,7 @@ def recurring_insights(
                     delta=history[-1].amount - history[-2].amount,
                 )
             )
-    categories = models.Category.objects.in_bulk([k for k, _ in by_category if k])
+    categories = models.Category._base_manager.in_bulk([k for k, _ in by_category if k])
     return t.RecurringInsights(
         monthly_committed=[
             t.MoneyTotals(

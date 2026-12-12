@@ -146,6 +146,7 @@ def suggest(tx: models.Transaction, limit: int = 3) -> list[Suggestion]:
         account__organization_id=organization_id,
         category_source__in=VOTING_SOURCES,
         category__hidden=False,
+        category__trash__isnull=True,
         category__kind__in=kinds,
         embedding_model=engine.model_id(),
         embedding__isnull=False,
@@ -175,6 +176,7 @@ def suggest(tx: models.Transaction, limit: int = 3) -> list[Suggestion]:
         models.CategoryTerm.objects.filter(
             category__organization_id=organization_id,
             category__hidden=False,
+            category__trash__isnull=True,
             category__kind__in=kinds,
             embedding_model=engine.model_id(),
             embedding__isnull=False,
@@ -291,6 +293,7 @@ def categories_matching(organization_id: int, text: str) -> list[int]:
         models.CategoryTerm.objects.filter(
             category__organization_id=organization_id,
             category__hidden=False,
+            category__trash__isnull=True,
             embedding_model=engine.model_id(),
             embedding__isnull=False,
         )

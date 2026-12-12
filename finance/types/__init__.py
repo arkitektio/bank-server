@@ -39,6 +39,7 @@ from finance.types._shared import (
     resolve_descriptors,
 )
 from finance.types.auth import Organization, User
+from finance.types.koherent import Archive, Trash
 
 
 def _model_id() -> str:
@@ -456,6 +457,9 @@ class BankAccount(OrgScoped):
     kind: enums.AccountKind
     organization: Organization
     created_at: datetime.datetime
+    archive: Archive | None = strawberry_django.field(
+        description="The archiving that closed it (read-only, not synced); null while active."
+    )
     syncers: list[AccountSyncer] = strawberry_django.field(
         description="How the account is pulled from providers; empty for an account fed only by imports."
     )
@@ -649,6 +653,9 @@ class Category(OrgScoped):
     )
     hidden: bool = strawberry_django.field(
         description="Hidden from pickers, suggestions and automatic assignment."
+    )
+    trash: Trash | None = strawberry_django.field(
+        description="The trashing that holds it (its transactions still point at it); null while live."
     )
     parent: Optional["Category"]
     children: list["Category"]
@@ -1133,6 +1140,9 @@ class Merchant(OrgScoped):
     online: bool
     category: Category | None = strawberry_django.field(
         description="The default category of its transactions (source MERCHANT)."
+    )
+    trash: Trash | None = strawberry_django.field(
+        description="The trashing that holds it (its transactions still point at it); null while live."
     )
     created_at: datetime.datetime
     aliases: list[MerchantAlias]
